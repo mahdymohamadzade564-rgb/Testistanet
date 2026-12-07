@@ -1,4 +1,4 @@
-"""Private ISTANET Telegram administration bot. Only ADMIN_CHAT_ID can use it."""
+#"""Private ISTANET Telegram administration bot. Only ADMIN_CHAT_ID can use it."""
 import asyncio, html as _html, logging, os, re, uuid
 from datetime import datetime, timedelta, timezone
 from io import BytesIO
@@ -303,7 +303,13 @@ async def upload_telegram_file(update, file_id, name, mime):
     f=await update.get_bot().get_file(file_id,read_timeout=120,connect_timeout=30); b=await f.download_as_bytearray(read_timeout=300,connect_timeout=30)
     return await asyncio.to_thread(public_media,f"catalog/{uuid.uuid4().hex}/{Path(name).name}",bytes(b),mime)
 QUALS=('144p','240p','360p','480p','720p','1080p')
-STEPS={'movie':['title','en','type','year','genre','desc','poster','vmethod','video','quality','preview'],'episode':['season','etitle','vmethod','video','quality','preview']}
+STEPS={'movie':['title','en','type','year','genre','desc','poster','vmethod','video','quality','skip','preview'],'episode':['season','etitle','eposter','vmethod','video','quality','skip','nexttime','preview']}
+TIME_RE=re.compile(r'^(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)$')
+def parse_time(t):
+    m=TIME_RE.match(t.strip().translate(str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789')))
+    return None if not m else int(m.group(1) or 0)*3600+int(m.group(2))*60+int(m.group(3))
+def fmt_time(sec):
+    return '—' if sec in (None,'') else f'{int(sec)//60}:{int(sec)%60:02d}'
 URL_RE=re.compile(r'^https?://[^\s]+$',re.I)
 def nav(extra=None,back=True):
     rows=list(extra or []); r=[]
@@ -329,8 +335,8 @@ def preview_text(f):
     d=f['data']; src={'file':'📎 فایل بارگذاری‌شده','big':'📤 فایل بزرگ بارگذاری‌شده','link':'🔗 لینک مستقیم','none':'⏭ بعداً ثبت می‌شود'}.get(d.get('_method'),'—')
     q=d.get('quality') or 'بدون برچسب'
     if f['kind']=='movie':
-        return panel('پیش‌نمایش ثبت اثر',f"🎬 {esc(d.get('title'))}",f"🔤 {esc(d.get('en'))}",f"🏷 {'سریال' if d.get('type')=='series' else 'فیلم'} · 📅 {esc(d.get('year'))} · 🎭 {esc(d.get('genre'))}",f"📝 {esc(d.get('description'))[:250]}",LINE,f"🖼 پوستر: {'✅' if d.get('poster') else '❌'}",f"▶️ منبع: {src}",f"🎞 برچسب کیفیت: {esc(q)} (ثبت دستی؛ فایل تبدیل نشده است)",LINE,'اگر درست است «ثبت نهایی» را بزن.')
-    return panel('پیش‌نمایش ثبت قسمت',f"📺 فصل {esc(d.get('season'))} · {esc(d.get('title'))}",f"▶️ منبع: {src}",f"🎞 برچسب کیفیت: {esc(q)} (ثبت دستی)",LINE,'اگر درست است «ثبت نهایی» را بزن.')
+        return panel('پیش‌نمایش ثبت اثر',f"🎬 {esc(d.get('title'))}",f"🔤 {esc(d.get('en'))}",f"🏷 {'سریال' if d.get('type')=='series' else 'فیلم'} · 📅 {esc(d.get('year'))} · 🎭 {esc(d.get('genre'))}",f"📝 {esc(d.get('description'))[:250]}",LINE,f"🖼 پوستر: {'✅' if d.get('poster') else '❌'}",f"▶️ منبع: {src}",f"🎞 برچسب کیفیت: {esc(q)} (ثبت دستی؛ فایل تبدیل نشده است)",f"⏭ تبلیغ: {fmt_time(d.get('skip_start'))} تا {fmt_time(d.get('skip_end'))}",LINE,'اگر درست است «ثبت نهایی» را بزن.')
+    return panel('پیش‌نمایش ثبت قسمت',f"📺 فصل {esc(d.get('season'))} · {esc(d.get('title'))}",f"▶️ منبع: {src}",f"🎞 برچسب کیفیت: {esc(q)} (ثبت دستی)",f"🖼 پوستر قسمت: {'✅' if d.get('poster') else 'پوستر سریال'}",f"⏭ تبلیغ: {fmt_time(d.get('skip_start'))} تا {fmt_time(d.get('skip_end'))}",f"▶️ دکمه قسمت بعد: {fmt_time(d.get('next_at')) if d.get('next_at') is not None else 'پایان قسمت'}",LINE,'اگر درست است «ثبت نهایی» را بزن.')
 async def ask(c):
     f=c.user_data['flow']; step=_step(c); d=f['data']
     B=InlineKeyboardButton
@@ -353,9 +359,12 @@ async def ask(c):
         m=db.collection('movies').document(c.user_data['movie_id']).get().to_dict() or {}
         last=max([int(e.get('season') or 1) for e in m.get('episodes',[])] or [1])
         await say(c,panel('افزودن قسمت',f"اثر: {esc(m.get('title'))}",'شماره فصل را انتخاب یا عدد بفرست:'),nav([[B(f'فصل {last}',callback_data=f'nt:season:{last}'),B(f'➕ فصل جدید ({last+1})',callback_data=f'nt:season:{last+1}')]],back=False))
+    elif step=='skip': await say(c,'⏭ <b>رد کردن تریلر / تبلیغ</b>\nزمان شروع و پایان بخش تبلیغ را به‌صورت <code>شروع-پایان</code> بفرست؛ مثلاً <code>6:00-7:00</code>\nدر پلیر، هنگام رسیدن به این بازه دکمه «ردکردن تبلیغ» نمایش داده می‌شود و فیلم از ثانیه پایان ادامه می‌یابد.',nav([[B('⏭ تریلر/تبلیغ ندارد',callback_data='nt:skip')]]))
+    elif step=='nexttime': await say(c,'⏱ <b>زمان نمایش دکمه «دیدن قسمت بعد»</b>\nدقیقه:ثانیه‌ای از همین قسمت که دکمه ظاهر شود را بفرست؛ مثلاً <code>41:30</code>',nav([[B('⏭ در پایان قسمت',callback_data='nt:skip')]]))
+    elif step=='eposter': await say(c,'🖼 پوستر همین قسمت را به‌صورت عکس بفرست (در دکمه «قسمت بعد» دیده می‌شود):',nav([[B('⏭ از پوستر سریال استفاده شود',callback_data='nt:skip')]]))
     elif step=='etitle': await say(c,'عنوان قسمت را بفرست (مثلاً قسمت ۳):',nav())
     elif step=='preview':
-        g=[('عنوان','title'),('انگلیسی','en'),('نوع','type'),('سال','year'),('ژانر','genre'),('توضیح','desc'),('پوستر','poster'),('ویدیو','vmethod')] if f['kind']=='movie' else [('عنوان','etitle'),('فصل','season'),('ویدیو','vmethod')]
+        g=[('عنوان','title'),('انگلیسی','en'),('نوع','type'),('سال','year'),('ژانر','genre'),('توضیح','desc'),('پوستر','poster'),('ویدیو','vmethod'),('تبلیغ','skip')] if f['kind']=='movie' else [('عنوان','etitle'),('فصل','season'),('پوستر','eposter'),('ویدیو','vmethod'),('تبلیغ','skip'),('قسمت بعد','nexttime')]
         btns=[B('✏️ '+n,callback_data='nt:goto:'+k) for n,k in g]; rows=[btns[i:i+4] for i in range(0,len(btns),4)]
         await say(c,preview_text(f),InlineKeyboardMarkup([[B('✅ ثبت نهایی',callback_data='nt:save')],*rows,[B('↩️ مرحله قبل',callback_data='nt:back'),B('❌ لغو',callback_data='nt:cancel')]]))
     return FLOW
@@ -392,6 +401,19 @@ async def flow_input(u,c):
         url=await media_url(u,'photo')
         if url is None: return FLOW
         d['poster']=url
+    elif step=='skip':
+        m2=re.match(r'^\s*(\S+)\s*[-–—]\s*(\S+)\s*$',txt)
+        a=parse_time(m2.group(1)) if m2 else None; b=parse_time(m2.group(2)) if m2 else None
+        if a is None or b is None or b<=a: await m.reply_text('قالب درست نیست. مثال: 6:00-7:00 (پایان باید بعد از شروع باشد).'); return FLOW
+        d['skip_start'],d['skip_end']=a,b
+    elif step=='nexttime':
+        a=parse_time(txt)
+        if a is None: await m.reply_text('زمان را به‌صورت دقیقه:ثانیه بفرست؛ مثلاً 41:30'); return FLOW
+        d['next_at']=a
+    elif step=='eposter':
+        url=await media_url(u,'photo')
+        if url is None: return FLOW
+        d['poster']=url
     elif step=='season':
         if not txt.isdigit() or not 1<=int(txt)<=99: await m.reply_text('شماره فصل را عددی بین ۱ تا ۹۹ بفرست.'); return FLOW
         d['season']=int(txt)
@@ -419,7 +441,9 @@ async def flow_cb(update,context,d):
     if k=='type' and step=='type': data['type']=parts[2]
     elif k=='vm' and step=='vmethod': data['_method']=parts[2]; 
     elif k=='q' and step=='quality': data['quality']='' if parts[2]=='none' else parts[2]
-    elif k=='skip' and step=='poster': data['poster']=''
+    elif k=='skip' and step in ('poster','eposter'): data['poster']=''
+    elif k=='skip' and step=='skip': data.pop('skip_start',None); data.pop('skip_end',None)
+    elif k=='skip' and step=='nexttime': data.pop('next_at',None)
     elif k=='season' and step=='season': data['season']=int(parts[2])
     elif k=='goto': f['i']=STEPS[f['kind']].index(parts[2]); f['rp']=True; return await ask(context)
     elif k=='save': return await flow_save(update,context)
@@ -431,10 +455,15 @@ async def flow_save(update,context):
     try:
         if f['kind']=='movie':
             doc={'title':d['title'],'en':d.get('en',''),'type':d['type'],'year':d['year'],'genre':d['genre'],'description':d.get('description',''),'poster':d.get('poster',''),'video':url,'quality':q,'qualitySources':qs,'episodes':[],'created_at':utcnow()}
+            if d.get('skip_start') is not None: doc['skip_start'],doc['skip_end']=d['skip_start'],d['skip_end']
             ref=db.collection('movies').document(); ref.set(doc); text=f'✅ اثر «{esc(d["title"])}» ثبت شد.\nشناسه: <code>{ref.id}</code>'
         else:
-            ep={'season':d['season'],'title':d['title'],'videoUrl':url,'quality':q,'qualitySources':qs}
-            db.collection('movies').document(context.user_data['movie_id']).update({'episodes':firestore.ArrayUnion([ep])}); text='✅ قسمت ثبت شد.'
+            mref=db.collection('movies').document(context.user_data['movie_id']); old=(mref.get().to_dict() or {}).get('episodes') or []
+            number=sum(1 for e in old if int(e.get('season') or 1)==int(d['season']))+1
+            ep={'season':d['season'],'number':number,'title':d['title'],'videoUrl':url,'quality':q,'qualitySources':qs}
+            for k in ('poster','skip_start','skip_end','next_at'):
+                if d.get(k) not in (None,''): ep[k]=d[k]
+            mref.update({'episodes':firestore.ArrayUnion([ep])}); text='✅ قسمت ثبت شد.'
         await say(context,text,back())
     except Exception as e:
         log.warning('flow save failed: %s',type(e).__name__); await say(context,'❌ ثبت انجام نشد؛ دوباره تلاش کن.',back())

@@ -36,6 +36,7 @@ const R=[ // [fa, en, de, zh]
 ['سفارش','Order','Bestellung','订单'],['تأیید شده','Approved','Bestätigt','已通过'],['در انتظار بررسی','Pending review','In Prüfung','待审核'],['رد شده','Rejected','Abgelehnt','已拒绝'],['هنوز خریدی ثبت نشده است.','No purchases yet.','Noch keine Käufe.','暂无购买记录。'],['تومان','Toman','Toman','土曼']
 ];
 const D={};R.forEach(r=>{D[r[0]]={en:r[1],de:r[2],zh:r[3]}});
+window.ISTANET_I18N_ADD=rows=>rows.forEach(r=>{D[r[0]]={en:r[1],de:r[2],zh:r[3]}});
 let lang=(function(){try{return localStorage.getItem('istanet_lang')}catch{return null}})();if(!LANGS[lang])lang='fa';
 const orig=new WeakMap(),origAttr=new WeakMap();
 function tr(s){

@@ -1,7 +1,7 @@
-const CACHE='istanet-pwa-local-v11';
-const FILES=['./','./index.html','./style.css','./app.js','./i18n.js','./firebase-config.js','./api-config.js','./manifest.json','./assets/logo.svg','./assets/icons/home.png','./assets/icons/movie.png','./assets/icons/series.png','./assets/icons/search.png','./assets/icons/profile.png','./assets/icons/menu.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));
+const CACHE='istanet-pwa-local-v14';
+const FILES=['./','./index.html','./style.css','./app.js','./i18n.js','./watch.js','./firebase-config.js','./api-config.js','./manifest.json','./assets/logo.svg','./assets/icons/home.png','./assets/icons/movie.png','./assets/icons/series.png','./assets/icons/search.png','./assets/icons/profile.png','./assets/icons/menu.png'];
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).catch(()=>{}))});
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim().then(()=>caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k)))))));
 self.addEventListener('fetch',e=>{
   if(e.request.method!=='GET')return;
   const url=new URL(e.request.url);

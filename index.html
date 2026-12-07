@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#08090c"><meta name="description" content="ISTANET — خانه تماشای فیلم و سریال">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="assets/logo.svg" type="image/svg+xml"><link rel="stylesheet" href="style.css">
+<title>ISTANET | فراتر از تماشا</title>
+</head>
+<body>
+<div class="ambient ambient-one"></div><div class="ambient ambient-two"></div>
+<header class="topbar">
+ <button class="mobile-menu icon-button" id="menuBtn" aria-label="منو"><img src="assets/icons/menu.png" alt=""></button>
+ <a class="brand" href="#home"><img src="assets/logo.svg" alt="ISTANET"></a>
+ <nav class="main-nav"><a class="active" href="#home">خانه</a><a href="#movies">فیلم‌ها</a><a href="#series">سریال‌ها</a><a href="#categories">ژانرها</a><a href="#plans" id="navPlans">اشتراک‌ها</a></nav>
+ <div class="header-actions"><button class="icon-button" id="searchToggle" aria-label="جستجو"><img src="assets/icons/search.png" alt=""></button><button class="account-button" id="profileBtn"><img class="profile-nav-icon" src="assets/icons/profile.png" alt=""><span id="accountLabel">ورود / عضویت</span></button></div>
+</header>
+<div class="search-panel hidden" id="searchBar"><button id="searchGo" aria-label="اجرای جستجو">⌕</button><input id="searchInput" placeholder="دنبال چه چیزی می‌گردی؟" enterkeyhint="search" autocomplete="off"><button id="clearSearch" aria-label="بستن جستجو">×</button></div>
+<main id="appMain">
+ <section class="hero" id="home">
+  <div class="hero-backdrop"></div><div class="hero-vignette"></div><div class="hero-copy">
+   <div class="hero-kicker"><span class="live-dot"></span> جهان سرگرمی، در یک قاب</div>
+   <div class="hero-brandline">ISTANET <span>ORIGINALS</span></div>
+   <h1>هر داستان،<br><em>یک جهان تازه.</em></h1>
+   <p class="hero-description">به دنیایی از داستان‌های تماشایی وارد شو؛ انتخاب کن، کشف کن و در تجربه‌ای سینمایی غرق شو.</p>
+   <div class="hero-meta"><span>✦ منتخب امروز</span><i></i><span>2026</span><i></i><span>فیلم و سریال</span><i></i><span class="quality">4K تجربه سینمایی</span></div>
+   <div class="hero-actions"><button class="primary-button" id="heroPlay"><span>▶</span> تماشای عنوان منتخب</button><button class="glass-button" id="heroInfo">ⓘ اطلاعات بیشتر</button></div>
+   <div class="hero-pagination"><b></b><i></i><i></i><i></i><span>01 / 04</span></div>
+  </div>
+  <div class="hero-side-note"><span>CURATED FOR YOU</span><b>01</b><i></i><small>ISTANET SELECTION</small></div>
+ </section>
+ <section class="trust-row"><div><b>✧</b><span>انتخاب‌های ویژه</span></div><div><b>◉</b><span>تماشای آنلاین</span></div><div><b>⇩</b><span>دانلود با اشتراک</span></div><div><b>◈</b><span>تجربه فارسی و انگلیسی</span></div></section>
+ <section class="content-section" id="movies"><div class="section-heading"><div><span class="overline">THE COLLECTION</span><h2>فیلم‌هایی که <em>باید ببینی</em></h2></div><button class="see-all" data-filter="movie">مشاهده همه <b>←</b></button></div><div class="poster-row" id="movieRow"></div></section>
+ <section class="feature-banner"><div class="feature-image"></div><div class="feature-copy"><span class="overline">A WORLD OF STORIES</span><h2>داستان خوب،<br><em>زمان نمی‌شناسد.</em></h2><p>از انتخاب‌های تازه تا قصه‌هایی که همیشه در ذهن می‌مانند؛ کتابخانه‌ات را کشف کن.</p><button class="glass-button" id="discoverBtn">کشف دنیای ISTANET <b>←</b></button></div></section>
+ <section class="content-section" id="series"><div class="section-heading"><div><span class="overline">BINGE YOUR NEXT</span><h2>سریال‌های <em>دنباله‌دار</em></h2></div><button class="see-all" data-filter="series">مشاهده همه <b>←</b></button></div><div class="poster-row" id="seriesRow"></div></section>
+ <section class="content-section category-section" id="categories"><div class="section-heading"><div><span class="overline">EXPLORE BY MOOD</span><h2>با حال‌وهوای <em>خودت انتخاب کن</em></h2></div></div><div class="category-grid" id="categoryGrid"><button data-genre="اکشن"><span>⚡</span><b>اکشن</b><small>ACTION</small></button><button data-genre="درام"><span>◒</span><b>درام</b><small>DRAMA</small></button><button data-genre="علمی‌تخیلی"><span>✧</span><b>علمی‌تخیلی</b><small>SCI-FI</small></button><button data-genre="ماجراجویی"><span>⌖</span><b>ماجراجویی</b><small>ADVENTURE</small></button><button data-genre="معمایی"><span>◈</span><b>معمایی</b><small>MYSTERY</small></button><button data-genre="خانوادگی"><span>❋</span><b>خانوادگی</b><small>FAMILY</small></button></div></section>
+ <section class="membership-banner" id="plans"><div class="membership-glow"></div><div><span class="overline">ISTANET PLUS MEMBERSHIP</span><h2>تجربه‌ات را <em>ارتقا بده.</em></h2><p>با اشتراک پلاس، آثار دارای مجوز دانلود را برای تماشای آفلاین ذخیره کن.</p></div><button class="primary-button" id="plansBtn">مشاهده طرح‌ها <b>←</b></button></section>
+ <section class="content-section hidden" id="all"><div class="section-heading"><div><span class="overline">ISTANET LIBRARY</span><h2 id="allTitle">همه آثار</h2></div><button class="see-all" id="backHome">بازگشت به خانه</button></div><div class="poster-grid" id="allGrid"></div></section>
+</main>
+<footer class="site-footer"><div class="footer-main"><div><img src="assets/logo.svg" alt="ISTANET"><p>قصه‌ها، نزدیک‌تر از همیشه.</p></div><div class="footer-links"><a href="#home">خانه</a><a href="#movies">فیلم‌ها</a><a href="#series">سریال‌ها</a><a href="#plans">اشتراک</a><a href="#support" id="footSupport">پشتیبانی</a></div><div class="footer-social"><span>YOUR CINEMA. YOUR WORLD.</span></div></div><div class="footer-bottom"><small>© 2026 ISTANET. تمامی حقوق محفوظ است.</small><small>محتوای قابل ارائه باید دارای مجوز معتبر و رده‌بندی سنی مناسب باشد.</small></div></footer>
+<nav class="mobile-nav">
+ <a class="active" href="#home"><img src="assets/icons/home.png" alt=""><span>خانه</span></a>
+ <a href="#movies"><img src="assets/icons/movie.png" alt=""><span>فیلم‌ها</span></a>
+ <a href="#series"><img src="assets/icons/series.png" alt=""><span>سریال‌ها</span></a>
+ <button id="mobileSearch"><img src="assets/icons/search.png" alt=""><span>جستجو</span></button>
+ <button id="mobileProfile"><img src="assets/icons/profile.png" alt=""><span>حساب</span></button>
+</nav>
+<div class="modal hidden" id="modal"><div class="modal-backdrop" data-close="1"></div><div class="modal-card" id="modalContent"><button class="close-btn" data-close="1">×</button></div></div>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+<script src="i18n.js"></script>
+<script src="firebase-config.js"></script>
+<script src="api-config.js"></script>
+<script src="app.js"></script>
+</body></html>

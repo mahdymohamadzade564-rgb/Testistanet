@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>آپلود فایل بزرگ | ISTANET</title>
+<style>
+:root{color-scheme:dark}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#08090c;color:#f5f4f2;font-family:Vazirmatn,system-ui,sans-serif;padding:16px}
+.card{width:min(100%,460px);background:#111319;border:1px solid #ffffff16;border-radius:16px;padding:24px;box-shadow:0 20px 60px #000}
+h1{margin:0 0 6px;font-size:20px}p{color:#a6a7ad;font-size:13px;line-height:1.9}
+input[type=file]{width:100%;margin:14px 0;padding:12px;border:1px dashed #ffffff35;border-radius:10px;background:#ffffff08;color:#fff}
+button{width:100%;padding:13px;border:0;border-radius:10px;background:#e50924;color:#fff;font:inherit;font-weight:700;cursor:pointer}button:disabled{opacity:.5}
+.bar{height:10px;border-radius:9px;background:#ffffff14;overflow:hidden;margin:16px 0 6px}.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e50924,#ff3048);transition:width .3s}
+#st{font-size:12px;color:#ddd;min-height:20px}.ok{color:#5ee08a!important}.err{color:#ff8793!important}
+</style></head><body><div class="card">
+<h1>📤 آپلود فایل بزرگ</h1><p>فایل ویدیو (تا ۵ گیگابایت) را انتخاب کن. تا پایان آپلود این صفحه را باز نگه دار؛ اگر اینترنت قطع شود، خودکار ادامه می‌دهد.</p>
+<input type="file" id="f" accept="video/*,.mkv,.mp4,.mov,.webm"><button id="go" disabled>شروع آپلود</button>
+<div class="bar"><i id="pb"></i></div><div id="st"></div></div>
+<script>
+const $=s=>document.getElementById(s),token=new URLSearchParams(location.search).get('t')||'',MAX=5*1024**3;
+const TYPES={mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',mkv:'video/x-matroska',webm:'video/webm'};
+let file=null;
+const say=(m,c)=>{$('st').textContent=m;$('st').className=c||''};
+const fmt=n=>n>1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB';
+async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'خطای سرور');return d}
+$('f').onchange=()=>{file=$('f').files[0]||null;if(!file)return;if(file.size>MAX){say('حجم فایل بیشتر از ۵ گیگابایت است.','err');$('go').disabled=true;return}say(file.name+' · '+fmt(file.size));$('go').disabled=!token};
+if(!token)say('لینک آپلود نامعتبر است؛ از ربات لینک بگیر.','err');
+function put(url,blob,start,total,ct,onp){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Range',`bytes ${start}-${total-1}/${total}`);x.upload.onprogress=e=>onp(start+e.loaded);x.onload=()=>res(x.status);x.onerror=()=>rej(new Error('net'));x.ontimeout=()=>rej(new Error('net'));x.send(blob)})}
+function offsetOf(url,total){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.setRequestHeader('Content-Range',`bytes */${total}`);x.onload=()=>{if(x.status===200||x.status===201)return res(total);if(x.status===308){const r=x.getResponseHeader('Range');return res(r?parseInt(r.split('-')[1])+1:0)}rej(new Error('status '+x.status))};x.onerror=()=>rej(new Error('net'));x.send()})}
+$('go').onclick=async()=>{
+ $('go').disabled=true;$('f').disabled=true;
+ const ext=(file.name.split('.').pop()||'').toLowerCase();const ct=file.type||TYPES[ext]||'video/mp4';
+ try{
+  say('در حال آماده‌سازی...');
+  const s=await api('/api/upload/init',{token,filename:file.name,content_type:ct,size:file.size});
+  let off=0,t0=Date.now(),base=0,tries=0;
+  const prog=n=>{const p=n/file.size*100;$('pb').style.width=p.toFixed(1)+'%';const sp=(n-base)/Math.max(1,(Date.now()-t0)/1000);say(`${p.toFixed(1)}% · ${fmt(n)} از ${fmt(file.size)} · ${(sp/1048576).toFixed(1)} MB/s`)};
+  while(true){
+   try{
+    const st=await put(s.session_url,file.slice(off),off,file.size,ct,prog);
+    if(st===200||st===201)break;
+    throw new Error('status '+st);
+   }catch(e){
+    if(++tries>200)throw new Error('اتصال برقرار نشد؛ دوباره تلاش کن');
+    say('اتصال قطع شد؛ تلاش مجدد...','err');await new Promise(r=>setTimeout(r,Math.min(15000,1500*tries)));
+    try{off=await offsetOf(s.session_url,file.size);base=off;t0=Date.now();if(off>=file.size)break}catch{}
+   }
+  }
+  say('در حال نهایی‌سازی...');await api('/api/upload/complete',{token});
+  $('pb').style.width='100%';say('✅ آپلود کامل شد. به ربات برگرد؛ ثبت ادامه می‌یابد.','ok');
+ }catch(e){say('❌ '+e.message,'err');$('go').disabled=false;$('f').disabled=false}
+};
+window.addEventListener('beforeunload',e=>{if($('go').disabled&&$('f').disabled&&!$('st').classList.contains('ok')){e.preventDefault();e.returnValue=''}});
+</script></body></html>

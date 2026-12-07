@@ -1,0 +1,15 @@
+متغیرهای محیطی ISTANET (فقط در Render > Environment؛ هرگز داخل کد یا ZIP نگذار)
+
+BOT_TOKEN                      توکن ربات (توکن قبلی لو رفته؛ از BotFather با /revoke توکن جدید بگیر)
+ADMIN_CHAT_ID                  شناسه عددی تلگرام مدیر
+FIREBASE_SERVICE_ACCOUNT_JSON  متن کامل JSON حساب سرویس Firebase
+FIREBASE_STORAGE_BUCKET        istanet-3d950.firebasestorage.app
+WEBHOOK_SECRET                 فقط حروف انگلیسی، عدد، - و _ (۱ تا ۲۵۶ نویسه). مثال: openssl rand -hex 32
+PUBLIC_BASE_URL                اختیاری؛ اگر نبود از RENDER_EXTERNAL_URL استفاده می‌شود. مثال: https://istanet.onrender.com
+BOT_USERNAME                   نام کاربری ربات بدون @ (پیش‌فرض ISTANET_BOT) برای لینک دانلود
+ALLOWED_ORIGINS                اختیاری؛ فهرست دامنه‌های مجاز CORS با کاما
+PYTHON_VERSION                 3.11.9 (در render.yaml)
+ZARINPAL_MERCHANT_ID           فعلاً خالی بماند. با مقداردهی، پرداخت آنلاین فعال و کارت‌به‌کارت در رابط خرید غیرفعال می‌شود
+ZARINPAL_SANDBOX               اختیاری؛ 1 برای تست sandbox
+
+نکته: WEBHOOK_SECRET داخلی سرور همان مقداری است که به تلگرام به‌عنوان secret_token داده می‌شود؛ محدودیت‌های تلگرام (A-Z a-z 0-9 _ -) روی آن اعمال شده و در شروع برنامه بررسی می‌شود.

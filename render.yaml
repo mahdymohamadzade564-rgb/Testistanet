@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: istanet
+    runtime: python
+    buildCommand: pip install -r backend/requirements.txt
+    startCommand: cd backend && uvicorn server:api --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: BOT_TOKEN
+        sync: false
+      - key: ADMIN_CHAT_ID
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_JSON
+        sync: false
+      - key: FIREBASE_STORAGE_BUCKET
+        value: istanet-3d950.firebasestorage.app
+      - key: WEBHOOK_SECRET
+        sync: false
+      - key: BOT_USERNAME
+        value: ISTANET_BOT
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: ZARINPAL_MERCHANT_ID
+        sync: false

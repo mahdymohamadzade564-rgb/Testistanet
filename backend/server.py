@@ -23,7 +23,7 @@ from firebase_admin import auth, firestore
 from telegram import Bot, InputFile, InlineKeyboardButton, InlineKeyboardMarkup, Update
 
 from config import BOT_TOKEN, ADMIN_CHAT_ID, ALLOWED_ORIGINS
-from common import db, public_media, private_media
+from common import db, public_media
 from bot import app as telegram_app, send_receipt_to_admin, notify_ticket, upload_done
 import downloads as dl
 import tickets as tk
@@ -208,8 +208,8 @@ async def upload_receipt(
         raise HTTPException(404, "پلن انتخاب‌شده وجود ندارد")
     plan = plan_doc.to_dict() or {}
     content = await receipt.read()
-    if not content or len(content) > 10 * 1024 * 1024:
-        raise HTTPException(413, "حجم رسید باید کمتر از ۱۰ مگابایت باشد")
+    if not content or len(content) > 19 * 1024 * 1024:
+        raise HTTPException(413, "حجم رسید باید حداکثر ۱۹ مگابایت باشد")
     ctype = receipt.content_type or mimetypes.guess_type(receipt.filename or "")[0] or ""
     if ctype not in ("image/jpeg", "image/png", "image/webp"):
         raise HTTPException(415, "رسید باید JPG، PNG یا WEBP باشد")
@@ -221,20 +221,26 @@ async def upload_receipt(
     if not valid_image:
         raise HTTPException(415, "محتوای فایل تصویر معتبر نیست")
     rid = uuid.uuid4().hex
-    storage_path = private_media(f"receipts/{rid}/{Path(receipt.filename or 'receipt.jpg').name}", content, ctype)
     record = {
         "uid": u["uid"], "email": u.get("email", ""), "plan_id": plan_id,
         "plan_name": plan.get("name", ""), "amount": int(plan.get("price", 0)),
-        "days": int(plan.get("days", 0)), "storage_path": storage_path,
+        "days": int(plan.get("days", 0)),
         "transfer_reference": transfer_reference[:120], "note": note[:500],
         "status": "pending", "created_at": datetime.now(timezone.utc),
+        "telegram_status": "pending",
     }
-    record["telegram_status"] = "pending"
-    db.collection("receipts").document(rid).set(record)   # order is safely stored BEFORE any Telegram call
-    sent = await send_receipt_to_admin(rid)               # failure never loses receipt/order
+    # Store only order metadata in Firestore; send the image directly to Telegram.
+    db.collection("receipts").document(rid).set(record)
+    sent = await send_receipt_to_admin(
+        rid, file_bytes=content, filename=Path(receipt.filename or "receipt.jpg").name
+    )
+    if not sent:
+        # Do not leave an unreviewable pending order when Telegram did not receive the image.
+        db.collection("receipts").document(rid).delete()
+        raise HTTPException(502, "ارسال رسید به تلگرام ناموفق بود؛ لطفاً دوباره تلاش کن")
     return {
-        "ok": True, "receipt_id": rid, "status": "pending", "telegram_sent": sent,
-        "message": "رسید ثبت شد و برای بررسی مدیر ارسال شد." if sent else "رسید و سفارش شما ثبت شد؛ ارسال اعلان به مدیر با تأخیر انجام می‌شود. نیازی به ارسال دوباره نیست.",
+        "ok": True, "receipt_id": rid, "status": "pending", "telegram_sent": True,
+        "message": "رسید ثبت شد و تصویر برای مدیر در تلگرام ارسال شد.",
     }
 
 @api.post("/api/receipts/{rid}/retry")
@@ -242,8 +248,11 @@ async def retry_receipt(rid: str, authorization: str | None = Header(default=Non
     u = await verified_user(authorization)
     snap = db.collection("receipts").document(rid).get(); r = snap.to_dict() or {}
     if not snap.exists or r.get("uid") != u["uid"]: raise HTTPException(404, "سفارش پیدا نشد")
-    if r.get("status") != "pending" or r.get("telegram_status") == "sent": return {"ok": True, "telegram_sent": r.get("telegram_status") == "sent"}
-    return {"ok": True, "telegram_sent": await send_receipt_to_admin(rid)}
+    if r.get("status") != "pending" or r.get("telegram_status") == "sent":
+        return {"ok": True, "telegram_sent": r.get("telegram_status") == "sent"}
+    sent = await send_receipt_to_admin(rid)
+    return {"ok": True, "telegram_sent": sent,
+            "message": "تصویر قبلی برای ارسال مجدد ذخیره نشده؛ لطفاً رسید را دوباره از بخش خرید ارسال کن." if not sent else "رسید دوباره ارسال شد."}
 
 @api.get("/api/orders")
 async def orders(authorization: str | None = Header(default=None)):

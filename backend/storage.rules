@@ -1,0 +1,8 @@
+// Receipts and media are written/read only by the backend (Admin SDK). Client access stays fully denied.
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Private receipts and media uploads are handled by the trusted backend.
+    match /{allPaths=**} { allow read, write: if false; }
+  }
+}

@@ -1,0 +1,9 @@
+// ISTANET: the browser never talks to Firestore directly. Every read/write goes through the FastAPI backend (Admin SDK),
+// where user identity, subscription and admin checks are enforced. Therefore client access stays fully denied.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All reads/writes go through the authenticated API and trusted Admin SDK.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

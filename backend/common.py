@@ -12,6 +12,9 @@ db = firestore.client(database_id="default")
 bucket = storage.bucket()
 
 def public_media(blob_name: str, data: bytes, content_type: str) -> str:
+    import storage_backend as sb
+    if sb.enabled():
+        return sb.put_bytes(blob_name, data, content_type)
     blob = bucket.blob(blob_name)
     token = str(uuid.uuid4())
     blob.metadata = {'firebaseStorageDownloadTokens': token}

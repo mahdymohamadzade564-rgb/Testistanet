@@ -42,6 +42,9 @@ _tasks = set()
 async def _storage_cors():
     """Best effort: allow the site origin to upload straight to Storage (resumable uploads)."""
     try:
+        import storage_backend as sb
+        if sb.enabled():
+            await asyncio.to_thread(sb.setup_cors, [o for o in {PUBLIC_BASE_URL, "https://istanet.onrender.com", "https://testistanet.onrender.com"} if o]); return
         from common import bucket
         origins = [o for o in {PUBLIC_BASE_URL, "https://istanet.onrender.com", "https://testistanet.onrender.com"} if o]
         def _do():
@@ -331,6 +334,11 @@ class UpInit(BaseModel):
 
 class UpDone(BaseModel):
     token: str = Field(min_length=20, max_length=64)
+    parts: list[dict] | None = None
+
+class UpParts(BaseModel):
+    token: str = Field(min_length=20, max_length=64)
+    numbers: list[int] = Field(max_length=200)
 
 def _up_call(fn, *a):
     try: return fn(*a)
@@ -341,9 +349,20 @@ async def upload_init(req: UpInit, request: Request):
     origin = request.headers.get("origin") or PUBLIC_BASE_URL
     return await asyncio.to_thread(_up_call, up.init, req.token, req.filename, req.content_type, req.size, origin)
 
+@api.post("/api/upload/parts")
+async def upload_parts(req: UpParts):
+    return await asyncio.to_thread(_up_call, up.part_urls, req.token, req.numbers)
+
+@api.get("/media/{key:path}")
+def media(key: str):
+    """Private S3 objects are served through a short-lived presigned redirect (Range/seek works on the target)."""
+    import storage_backend as sb
+    if not sb.enabled() or not key.startswith("catalog/") or ".." in key: raise HTTPException(404, "not found")
+    return RedirectResponse(sb.presign_get(key), status_code=302, headers={"Cache-Control": "no-store"})
+
 @api.post("/api/upload/complete")
 async def upload_complete(req: UpDone):
-    d = await asyncio.to_thread(_up_call, up.complete, req.token)
+    d = await asyncio.to_thread(_up_call, up.complete, req.token, req.parts)
     if BOT_READY and not d.get('_already'):
         t = asyncio.create_task(upload_done(d)); _tasks.add(t); t.add_done_callback(_tasks.discard)
     return {"ok": True}

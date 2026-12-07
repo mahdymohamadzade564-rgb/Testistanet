@@ -19,6 +19,20 @@ const TYPES={mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',mkv:'video/x-
 let file=null;
 const say=(m,c)=>{$('st').textContent=m;$('st').className=c||''};
 const fmt=n=>n>1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB';
+async function s3Upload(s,ct,prog){
+ const n=s.parts,ps=s.part_size,etags={},loaded={};let next=1,fail=null;
+ const total=()=>Object.values(loaded).reduce((a,b)=>a+b,0);
+ const urlCache={};
+ async function urlFor(i){if(!urlCache[i]){const batch=[];for(let k=i;k<Math.min(n,i+9)+1&&batch.length<10;k++)if(!urlCache[k])batch.push(k);Object.assign(urlCache,await api('/api/upload/parts',{token,numbers:batch}))}return urlCache[i]}
+ function putPart(url,blob,i){return new Promise((res,rej)=>{const x=new XMLHttpRequest();x.open('PUT',url);x.upload.onprogress=e=>{loaded[i]=e.loaded;prog(total())};x.onload=()=>{if(x.status>=200&&x.status<300){const et=x.getResponseHeader('ETag');if(!et)return rej(new Error('ETag دریافت نشد؛ تنظیم CORS باکت (ExposeHeaders: ETag) را بررسی کن'));res(et)}else rej(new Error('status '+x.status))};x.onerror=()=>rej(new Error('net'));x.send(blob)})}
+ async function worker(){
+  while(!fail){const i=next++;if(i>n)return;const blob=file.slice((i-1)*ps,Math.min(file.size,i*ps));
+   for(let t=0;;t++){try{const u=await urlFor(i);etags[i]=await putPart(u,blob,i);loaded[i]=blob.size;prog(total());break}catch(e){delete urlCache[i];loaded[i]=0;if(/ETag/.test(e.message)){fail=e;return}if(t>=8){fail=new Error('اتصال برقرار نشد؛ دوباره تلاش کن');return}say('اتصال قطع شد؛ تلاش مجدد...','err');await new Promise(r=>setTimeout(r,Math.min(15000,1500*(t+1))))}}}
+ }
+ await Promise.all([worker(),worker(),worker()]);
+ if(fail)throw fail;
+ return Array.from({length:n},(_,k)=>({PartNumber:k+1,ETag:etags[k+1]}));
+}
 async function api(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||'خطای سرور');return d}
 $('f').onchange=()=>{file=$('f').files[0]||null;if(!file)return;if(file.size>MAX){say('حجم فایل بیشتر از ۵ گیگابایت است.','err');$('go').disabled=true;return}say(file.name+' · '+fmt(file.size));$('go').disabled=!token};
 if(!token)say('لینک آپلود نامعتبر است؛ از ربات لینک بگیر.','err');
@@ -30,9 +44,10 @@ $('go').onclick=async()=>{
  try{
   say('در حال آماده‌سازی...');
   const s=await api('/api/upload/init',{token,filename:file.name,content_type:ct,size:file.size});
-  let off=0,t0=Date.now(),base=0,tries=0;
+  let off=0,t0=Date.now(),base=0,tries=0,s3parts=null;
   const prog=n=>{const p=n/file.size*100;$('pb').style.width=p.toFixed(1)+'%';const sp=(n-base)/Math.max(1,(Date.now()-t0)/1000);say(`${p.toFixed(1)}% · ${fmt(n)} از ${fmt(file.size)} · ${(sp/1048576).toFixed(1)} MB/s`)};
-  while(true){
+  if(s.mode==='s3'){s3parts=await s3Upload(s,ct,prog)}
+  else while(true){
    try{
     const st=await put(s.session_url,file.slice(off),off,file.size,ct,prog);
     if(st===200||st===201)break;
@@ -43,7 +58,7 @@ $('go').onclick=async()=>{
     try{off=await offsetOf(s.session_url,file.size);base=off;t0=Date.now();if(off>=file.size)break}catch{}
    }
   }
-  say('در حال نهایی‌سازی...');await api('/api/upload/complete',{token});
+  say('در حال نهایی‌سازی...');await api('/api/upload/complete',{token,parts:s3parts});
   $('pb').style.width='100%';say('✅ آپلود کامل شد. به ربات برگرد؛ ثبت ادامه می‌یابد.','ok');
  }catch(e){say('❌ '+e.message,'err');$('go').disabled=false;$('f').disabled=false}
 };

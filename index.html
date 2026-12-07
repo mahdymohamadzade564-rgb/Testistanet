@@ -47,8 +47,11 @@
 <div class="modal hidden" id="modal"><div class="modal-backdrop" data-close="1"></div><div class="modal-card" id="modalContent"><button class="close-btn" data-close="1">×</button></div></div>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
-<script src="i18n.js"></script>
-<script src="firebase-config.js"></script>
-<script src="api-config.js"></script>
-<script src="app.js"></script>
+<script src="i18n.js?v=14"></script>
+<script src="firebase-config.js?v=14"></script>
+<script src="api-config.js?v=14"></script>
+<script>/* The API is served by the same service as this page: use the current origin unless a different host was configured on purpose. */
+(function(){var b=window.ISTANET_API_BASE;try{var h=new URL(b).hostname}catch(e){h=""}if(!b||(/\.onrender\.com$/.test(h)&&h!==location.hostname&&/\.onrender\.com$/.test(location.hostname)))window.ISTANET_API_BASE=location.origin})();</script>
+<script src="app.js?v=14"></script>
+<script src="watch.js?v=14"></script>
 </body></html>

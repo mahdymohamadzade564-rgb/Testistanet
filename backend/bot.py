@@ -1,8 +1,9 @@
 """Private ISTANET Telegram administration bot. Only ADMIN_CHAT_ID can use it."""
 import asyncio, html as _html, logging, os, re, uuid
 from datetime import datetime, timedelta, timezone
+from io import BytesIO
 from pathlib import Path
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup, InputFile
 from firebase_admin import firestore
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, MessageHandler, ConversationHandler, ContextTypes, filters
 from config import BOT_TOKEN, ADMIN_CHAT_ID
@@ -45,16 +46,24 @@ def _review_tx(tx,rid,action,admin_id):
 def review_receipt(rid,action,admin_id):
     return _review_tx(db.transaction(),rid,action,admin_id)
 
-async def send_receipt_to_admin(rid):
-    """Send a stored receipt to the admin. Never deletes data; records telegram_status for retry."""
+async def send_receipt_to_admin(rid, file_bytes=None, filename="receipt.jpg"):
+    """Send receipts directly to Telegram; retain only Telegram's file_id for retries."""
     ref=db.collection('receipts').document(rid)
     try:
         r=ref.get().to_dict() or {}
         cap=panel('🧾 رسید جدید',f"🆔 {rid}",f"📧 {esc(r.get('email'))}",f"💎 پلن: {esc(r.get('plan_name'))}",f"💰 مبلغ: {int(r.get('amount') or 0):,} تومان",f"🔖 شناسه واریز: {esc(r.get('transfer_reference'))}",LINE,'⚠️ واریز را در حساب بانکی بررسی کن؛ تصویر رسید به‌تنهایی اثبات پرداخت نیست.')
         kb=InlineKeyboardMarkup([[InlineKeyboardButton('✅ تأیید پرداخت',callback_data='receipt:approve:'+rid),InlineKeyboardButton('❌ رد رسید',callback_data='receipt:reject:'+rid)]])
-        data=await asyncio.to_thread(lambda: bucket.blob(r['storage_path']).download_as_bytes())
-        await app.bot.send_photo(chat_id=ADMIN_CHAT_ID,photo=data,caption=cap,parse_mode='HTML',reply_markup=kb)
-        ref.update({'telegram_status':'sent','telegram_error':'','telegram_sent_at':utcnow()}); return True
+        if file_bytes is not None:
+            document=InputFile(BytesIO(file_bytes), filename=Path(filename).name)
+        else:
+            file_id=r.get('telegram_file_id')
+            if not file_id:
+                return False
+            document=file_id
+        msg=await app.bot.send_document(chat_id=ADMIN_CHAT_ID,document=document,caption=cap,parse_mode='HTML',reply_markup=kb)
+        saved_file_id=msg.document.file_id if msg.document else r.get('telegram_file_id')
+        ref.update({'telegram_status':'sent','telegram_error':'','telegram_file_id':saved_file_id,'telegram_sent_at':utcnow()})
+        return True
     except Exception as e:
         log.warning('receipt %s telegram send failed: %s',rid,type(e).__name__)
         try: ref.update({'telegram_status':'failed','telegram_error':type(e).__name__,'telegram_attempts':firestore.Increment(1)})
@@ -194,10 +203,11 @@ async def menu_cb(update,context):
         rid=d.split(':',2)[2]; r=db.collection('receipts').document(rid).get().to_dict() or {}
         kb=[[InlineKeyboardButton('✅ تأیید',callback_data='receipt:approve:'+rid),InlineKeyboardButton('❌ رد',callback_data='receipt:reject:'+rid)],[InlineKeyboardButton('↩️ رسیدها',callback_data='receipts')]]
         caption=panel('بررسی رسید',f"📧 {esc(r.get('email'))}",f"💎 پلن: {esc(r.get('plan_name'))}",f"💰 مبلغ: {int(r.get('amount') or 0):,} تومان",f"🔖 شناسه واریز: {esc(r.get('transfer_reference'))}",LINE,'⚠️ قبل از تأیید، واریز را در حساب بانکی بررسی کن.')
-        path=r.get('storage_path')
-        if path:
-            blob=bucket.blob(path); await context.bot.send_photo(chat_id=ADMIN_CHAT_ID,photo=blob.download_as_bytes(),caption=caption,parse_mode='HTML',reply_markup=InlineKeyboardMarkup(kb))
-        else: await q.edit_message_text(caption,parse_mode='HTML',reply_markup=InlineKeyboardMarkup(kb))
+        file_id=r.get('telegram_file_id')
+        if file_id:
+            await context.bot.send_document(chat_id=ADMIN_CHAT_ID,document=file_id,caption=caption,parse_mode='HTML',reply_markup=InlineKeyboardMarkup(kb))
+        else:
+            await q.edit_message_text(caption + "\n\n⚠️ تصویر این رسید در تلگرام موجود نیست؛ از کاربر بخواه دوباره رسید را ارسال کند.",parse_mode='HTML',reply_markup=InlineKeyboardMarkup(kb))
         return
     if d.startswith('receipt:'):
         _,action,rid=d.split(':',2)
@@ -205,7 +215,7 @@ async def menu_cb(update,context):
             ok=await send_receipt_to_admin(rid); return await q.edit_message_text('✅ رسید دوباره ارسال شد.' if ok else '❌ ارسال ناموفق بود؛ لاگ را بررسی کن.',reply_markup=back())
         res=await asyncio.to_thread(review_receipt,rid,action,ADMIN_CHAT_ID)
         msg={'missing':'رسید پیدا نشد.','done':'ℹ️ این رسید قبلاً بررسی شده است (فعال‌سازی دوباره انجام نمی‌شود).','approved':'✅ پرداخت تأیید شد و اشتراک کاربر فعال شد.','rejected':'❌ رسید رد شد؛ اشتراکی فعال نشد.'}[res]
-        return await q.edit_message_caption(caption=msg,reply_markup=back()) if q.message.photo else await q.edit_message_text(msg,reply_markup=back())
+        return await q.edit_message_caption(caption=msg,reply_markup=back()) if (q.message.photo or q.message.document) else await q.edit_message_text(msg,reply_markup=back())
     if d=='tickets':
         docs=[x for x in db.collection('tickets').where('status','==','open').limit(30).stream()]
         rows=[[InlineKeyboardButton(f"🛟 {x.id} · {(x.to_dict() or {}).get('subject','')[:30]}",callback_data='tk:view:'+x.id)] for x in docs]+[[InlineKeyboardButton('↩️ منو',callback_data='home')]]
